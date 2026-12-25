@@ -171,6 +171,19 @@
         .eq-bar:nth-child(2) { animation-delay: 0.22s; }
         .eq-bar:nth-child(3) { animation-delay: 0.44s; }
 
+        .palette-dots {
+            display: flex;
+            align-items: center;
+            gap: 2px;
+        }
+
+        .palette-dot {
+            width: 5px;
+            height: 5px;
+            border-radius: 999px;
+            box-shadow: 0 0 8px currentColor;
+        }
+
         /* Smooth fade-out hint / UI toggle */
         .ui-layer {
             transition: opacity 0.45s ease, transform 0.45s ease;
@@ -294,6 +307,16 @@
                     <path d="M19 3l.7 2.1L22 6l-2.3.9L19 9l-.7-2.1L16 6l2.3-.9L19 3z"/>
                 </svg>
                 <span class="hidden sm:inline">Sparkle</span>
+            </button>
+
+            <!-- Cycle through curated light palettes -->
+            <button id="btn-palette" type="button" class="dock-btn flex items-center gap-2 rounded-full px-3 sm:px-3.5 py-2.5 text-[11px] sm:text-xs tracking-[0.06em] text-[#ffe9d0] whitespace-nowrap" title="Change Tree Palette" aria-label="Change tree palette">
+                <span class="palette-dots" aria-hidden="true">
+                    <span class="palette-dot text-[#f3aabd]" style="background:#f3aabd"></span>
+                    <span class="palette-dot text-[#ffe8b5]" style="background:#ffe8b5"></span>
+                    <span class="palette-dot text-[#b9daf6]" style="background:#b9daf6"></span>
+                </span>
+                <span id="palette-btn-label" class="hidden sm:inline">Sakura</span>
             </button>
 
             <!-- Copy / Send Greeting -->
@@ -454,6 +477,8 @@
         let heroStarGlowSprite = null;
         let starSpikeMats = [];
         let petalMeshData = [];
+        let ornamentMaterials = [];
+        let ornamentGroup = null;
 
         // Dynamic 3D rotation sparkle burst pool (lives in world space for trailing swirl)
         const MAX_BURST_SPARKLES = 1400;
@@ -941,6 +966,99 @@
             createParticleLayer({ count: 4800, layerKind: 'speck', sizeMin: 1.8, sizeMax: 3.9, mapTex: crispDotTex, baseAlpha: 0.94 });
             // 4. Jewel-like 4-point star glints sparkling along outer branch tips
             createParticleLayer({ count: 1100, layerKind: 'glint', sizeMin: 7.5, sizeMax: 17.5, mapTex: starTex, baseAlpha: 0.90 });
+        }
+
+        function buildFestiveDetails() {
+            ornamentGroup = new THREE.Group();
+            ornamentGroup.name = 'ornaments';
+
+            const p = PALETTES[currentPaletteKey];
+            const ornamentColors = [p.ribbonCore, p.glintWarm, p.foliageBright, p.petalA];
+
+            for (let i = 0; i < 26; i++) {
+                const t = 0.12 + (i / 25) * 0.72;
+                const angle = i * 2.399 + (i % 3) * 0.38;
+                const y = -2.82 + t * 5.58;
+                const radius = getTreeRadiusAt(t, angle) * (0.72 + (i % 4) * 0.055);
+
+                const mat = new THREE.MeshBasicMaterial({
+                    color: ornamentColors[i % ornamentColors.length],
+                    transparent: true,
+                    opacity: 0.94
+                });
+                ornamentMaterials.push(mat);
+
+                const ornament = new THREE.Mesh(
+                    new THREE.SphereGeometry(0.075 + (i % 5) * 0.012, 16, 12),
+                    mat
+                );
+                ornament.position.set(
+                    Math.cos(angle) * radius,
+                    y,
+                    Math.sin(angle) * radius + 0.08
+                );
+                ornamentGroup.add(ornament);
+
+                const capMat = new THREE.MeshBasicMaterial({ color: p.ribbonGlow });
+                const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.024, 0.045, 8), capMat);
+                cap.position.set(ornament.position.x, ornament.position.y + 0.095, ornament.position.z);
+                ornamentGroup.add(cap);
+            }
+
+            treeGroup.add(ornamentGroup);
+
+            // Luminous snow pedestal and concentric rings
+            const groundGroup = new THREE.Group();
+            groundGroup.position.y = -3.02;
+
+            const disk = new THREE.Mesh(
+                new THREE.CircleGeometry(3.05, 64),
+                new THREE.MeshBasicMaterial({
+                    color: p.innerMid,
+                    transparent: true,
+                    opacity: 0.105,
+                    depthWrite: false
+                })
+            );
+            disk.rotation.x = -Math.PI / 2;
+            groundGroup.add(disk);
+
+            for (let i = 0; i < 3; i++) {
+                const ringMat = new THREE.MeshBasicMaterial({
+                    color: i === 0 ? p.ribbonCore : p.ribbonGlow,
+                    transparent: true,
+                    opacity: i === 0 ? 0.32 : 0.16,
+                    depthWrite: false
+                });
+                const ring = new THREE.Mesh(
+                    new THREE.TorusGeometry(1.55 + i * 0.62, i === 0 ? 0.012 : 0.007, 8, 96),
+                    ringMat
+                );
+                ring.rotation.x = Math.PI / 2;
+                ring.position.z = -0.02 * i;
+                groundGroup.add(ring);
+            }
+
+            treeGroup.add(groundGroup);
+
+            // Three small velvet gifts beneath the tree
+            const giftSpecs = [
+                { x: -0.62, z: 1.08, s: 0.46, c: p.innerMid },
+                { x: 0.18, z: 1.25, s: 0.38, c: p.ribbonGlow },
+                { x: 0.72, z: 1.02, s: 0.52, c: p.petalB }
+            ];
+            for (let i = 0; i < giftSpecs.length; i++) {
+                const g = giftSpecs[i];
+                const boxMat = new THREE.MeshBasicMaterial({ color: g.c, transparent: true, opacity: 0.92 });
+                const box = new THREE.Mesh(new THREE.BoxGeometry(g.s, g.s * 0.72, g.s), boxMat);
+                box.position.set(g.x, -2.77 + g.s * 0.36, g.z);
+                ornamentGroup.add(box);
+
+                const ribbonMat = new THREE.MeshBasicMaterial({ color: p.ribbonCore, transparent: true, opacity: 0.88 });
+                const vertical = new THREE.Mesh(new THREE.BoxGeometry(g.s * 0.12, g.s * 0.74, g.s * 1.01), ribbonMat);
+                vertical.position.copy(box.position);
+                ornamentGroup.add(vertical);
+            }
         }
 
         // -------------------------------------------------------------------------
@@ -1674,6 +1792,11 @@
                 pd.mesh.material.color.setHex(pd.isTintA ? p.petalA : p.petalB);
             }
 
+            const ornamentColors = [p.ribbonCore, p.glintWarm, p.foliageBright, p.petalA];
+            for (let i = 0; i < ornamentMaterials.length; i++) {
+                ornamentMaterials[i].color.setHex(ornamentColors[i % ornamentColors.length]);
+            }
+
             const vignette = document.getElementById('ambient-vignette');
             if (vignette) {
                 vignette.style.background = `
@@ -2173,6 +2296,16 @@
                 triggerGrandSparkleBurst();
             });
 
+            // Cycle among the three curated seasonal palettes
+            document.getElementById('btn-palette').addEventListener('click', () => {
+                const keys = ['sakura', 'champagne', 'frost'];
+                const nextIndex = (keys.indexOf(currentPaletteKey) + 1) % keys.length;
+                const nextKey = keys[nextIndex];
+                applyPalette(nextKey);
+                document.getElementById('palette-btn-label').textContent = PALETTES[nextKey].name.split(' ')[0];
+                showToast(`${PALETTES[nextKey].name} palette`);
+            });
+
             // Copy Greeting
             document.getElementById('btn-copy').addEventListener('click', copyGreetingToClipboard);
 
@@ -2230,6 +2363,7 @@
 
             // Assemble all 3D layers
             buildTreeLayers();
+            buildFestiveDetails();
             buildSpiralRibbon();
             buildCrescentMoonTopper();
             buildSakuraPetals();
@@ -2239,6 +2373,7 @@
 
             // Apply initial palette & greeting text
             applyPalette(currentPaletteKey);
+            document.getElementById('palette-btn-label').textContent = PALETTES[currentPaletteKey].name.split(' ')[0];
             updateGreetingDisplay();
 
             // Wire interactions & UI controls
