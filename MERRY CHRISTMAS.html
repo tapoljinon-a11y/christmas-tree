@@ -230,7 +230,7 @@
         </p>
 
         <!-- Optional To/From signature line -->
-        <p id="greeting-signature" class="hidden mt-1.5 text-[10.5px] sm:text-[11px] tracking-[0.16em] uppercase text-[#f6dec0]/75"></p>
+        <p id="greeting-signature" class="hidden mt-1.5 text-[10.5px] sm:text-[11px] tracking-[0.16em] text-[#f6dec0]/75"></p>
     </header>
 
     <!-- Bottom Interactive Controls & Hint -->
@@ -1950,9 +1950,9 @@
             const toVal = (currentGreeting.to || '').trim();
             const fromVal = (currentGreeting.from || '').trim();
             let sig = '';
-            if (toVal && fromVal) sig = `For ${toVal}  ·  From ${fromVal}`;
+            if (toVal && fromVal) sig = `For ${toVal}  ·  from ${fromVal}`;
             else if (toVal) sig = `For ${toVal}`;
-            else if (fromVal) sig = `From ${fromVal}`;
+            else if (fromVal) sig = `from ${fromVal}`;
 
             if (sig) {
                 sigEl.textContent = sig;
@@ -1972,9 +1972,8 @@
 
             const toVal = currentGreeting.to.trim();
             const fromVal = currentGreeting.from.trim();
-            if (toVal && fromVal) parts.push(`For ${toVal} — From ${fromVal}`);
+            if (toVal && fromVal) parts.push(`For ${toVal} — from ${fromVal}`);
             else if (toVal) parts.push(`For ${toVal}`);
-            else if (fromVal) parts.push(`From ${fromVal}`);
 
             const text = parts.join('\n');
 
